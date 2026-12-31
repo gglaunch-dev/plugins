@@ -1,6 +1,7 @@
 # GG Launch for JavaScript
 
 One ES module with no dependencies, for browsers and Node 22 or later. It is not on npm.
+These kits, engine examples and starters are public at https://github.com/gglaunch-dev/plugins (MIT).
 
 ## Install
 

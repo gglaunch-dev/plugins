@@ -1,6 +1,7 @@
 # GG Launch starter games
 
 Complete games with no build step. Each folder has `index.html`, `game.js` and `style.css`.
+These kits, engine examples and starters are public at https://github.com/gglaunch-dev/plugins (MIT).
 
 - `turns`: a board game for 2 players.
 - `quiz`: 2 to 8 players answer questions.

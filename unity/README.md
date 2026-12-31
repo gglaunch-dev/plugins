@@ -1,6 +1,6 @@
 # GG Launch for Unity
 
-**Status: Not tested yet: written against the protocol, not yet compiled or run in Unity.** If something does not compile, fix it
+**Status: Preview: not yet run in Unity.** If something does not compile, fix it
 here and keep the frames in `Runtime/GGWire.cs` as they are: they are checked against the service.
 
 Multiplayer rooms (2 to 8 players), leaderboards and cloud saves. Unity 2021.3 or later, desktop, mobile and WebGL. No third-party
@@ -8,7 +8,9 @@ packages and no server of your own. Full reference for AI coding agents: https:/
 
 ## Install
 
-Window, Package Manager, `+`, "Add package from disk", and pick this folder's `package.json`.
+In Unity: Window, then Package Manager, Add package from git URL: `https://github.com/gglaunch-dev/plugins.git?path=/unity`
+
+The repository, with every GG Launch kit, engine example and starter (MIT): https://github.com/gglaunch-dev/plugins
 
 A public key: `curl -X POST https://api.gglaunch.dev/api/v1/projects/dev` (no signup). Put `publicKey` in the game, open `claimUrl`
 within 7 days to keep the project, and never ship `secretKey`.

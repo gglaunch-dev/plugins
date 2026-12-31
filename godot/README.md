@@ -5,7 +5,7 @@ One GDScript client for rooms (over the relay), leaderboards, saves and shared g
 
 ## Install
 
-Copy the `addons` folder into your project. You do not need to enable the plugin.
+Copy `godot/addons` from the repository (https://github.com/gglaunch-dev/plugins) into your project. You do not need to enable the plugin.
 Later you will also be able to import it from the Godot Asset Library; it is not listed there yet.
 
 ## Example

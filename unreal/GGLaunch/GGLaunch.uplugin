@@ -1,0 +1,19 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "0.1.0",
+	"FriendlyName": "GG Launch",
+	"Description": "Multiplayer rooms, leaderboards and cloud saves from GG Launch, for C++ and Blueprints.",
+	"Category": "Networking",
+	"CreatedBy": "GG Launch",
+	"CreatedByURL": "https://api.gglaunch.dev",
+	"DocsURL": "https://api.gglaunch.dev/llms-full.txt",
+	"CanContainContent": false,
+	"Modules": [
+		{
+			"Name": "GGLaunch",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	]
+}
