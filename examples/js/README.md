@@ -1,0 +1,2 @@
+Plain JavaScript example for GG Launch (`main.js`). Status: Tested. No engine library: the example imports only the GG Launch SDK.  
+Save the example as main.js next to an index.html. Load it from the page with <script type="module" src="main.js"></script>. Put your public key (pk_...) in the example, serve the folder over http(s), then open the page. Open it again with ?room=CODE added to join as a second player. Docs: https://api.gglaunch.dev/llms.txt

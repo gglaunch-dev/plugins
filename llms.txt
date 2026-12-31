@@ -1,0 +1,5 @@
+# GG Launch kits
+
+The instructions for AI tools are served by GG Launch: https://api.gglaunch.dev/llms.txt
+Full reference: https://api.gglaunch.dev/llms-full.txt
+Which folder of this repository to use: AGENTS.md

@@ -1,0 +1,59 @@
+/* Colours follow the player's light or dark mode. Change the variables to restyle the whole page. */
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --fg: #1b1f24;
+  --muted: #57606a;
+  --accent: #0b5cad;
+  --panel: #f6f8fa;
+  --border: #d0d7de;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117;
+    --fg: #e6edf3;
+    --muted: #8b949e;
+    --accent: #1f6feb;
+    --panel: #161b22;
+    --border: #30363d;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  padding: 0 16px;
+  background: var(--bg);
+  color: var(--fg);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+main { max-width: 640px; margin: 0 auto; padding: 24px 0 48px; }
+h1 { margin: 0 0 4px; font-size: 2rem; }
+h2 { font-size: 1.1rem; margin: 20px 0 8px; }
+a { color: inherit; overflow-wrap: anywhere; }
+.muted { color: var(--muted); overflow-wrap: anywhere; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+
+input, button {
+  font: inherit;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+input { flex: 1 1 160px; min-width: 0; }
+button { cursor: pointer; background: var(--accent); border-color: var(--accent); color: #ffffff; }
+button:disabled { opacity: 0.6; cursor: default; }
+#status { min-height: 1.5em; margin-top: 16px; color: var(--muted); }
+
+/* Questions and answers */
+#choices { display: grid; gap: 8px; margin: 12px 0; }
+#choices button { text-align: left; background: var(--panel); border-color: var(--border); color: var(--fg); }
+#choices button.picked { border-color: var(--accent); border-width: 3px; opacity: 1; }
+#choices button.correct { background: var(--accent); border-color: var(--accent); color: #ffffff; opacity: 1; }

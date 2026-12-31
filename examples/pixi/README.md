@@ -1,0 +1,2 @@
+PixiJS example for GG Launch (`main.js`). Status: Not tested in the engine's own editor yet. pixi.js 8.6.6 as an ES module from jsDelivr.  
+Save the example as main.js next to an index.html. Load it from the page with <script type="module" src="main.js"></script>. Put your public key (pk_...) in the example, serve the folder over http(s), then open the page. Open it again with ?room=CODE added to join as a second player. Docs: https://api.gglaunch.dev/llms.txt

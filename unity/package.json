@@ -1,0 +1,21 @@
+{
+  "name": "dev.gglaunch.sdk",
+  "version": "0.1.0",
+  "displayName": "GG Launch",
+  "description": "Multiplayer rooms (2 to 8 players), leaderboards and cloud saves through GG Launch. No server of your own.",
+  "unity": "2021.3",
+  "documentationUrl": "https://api.gglaunch.dev/llms-full.txt",
+  "keywords": ["multiplayer", "websocket", "leaderboard", "cloud save"],
+  "author": { "name": "GG Launch", "url": "https://gglaunch.dev" },
+  "dependencies": {
+    "com.unity.modules.imgui": "1.0.0",
+    "com.unity.modules.unitywebrequest": "1.0.0"
+  },
+  "samples": [
+    {
+      "displayName": "Lobby and movement",
+      "description": "Create or join a room by code and see one moving square per player.",
+      "path": "Samples~/LobbyAndMove"
+    }
+  ]
+}

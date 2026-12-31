@@ -1,0 +1,2 @@
+Phaser 3 example for GG Launch (`main.js`). Status: Not tested in the engine's own editor yet. Load Phaser 3 first, so the global Phaser exists, then the example as a module.  
+Load Phaser 3 in your page the way you already do. Save the example as main.js and load it after Phaser with <script type="module" src="main.js"></script>. Put your public key (pk_...) in the example, serve the folder over http(s), then open the page. Open it again with ?room=CODE added to join as a second player. Docs: https://api.gglaunch.dev/llms.txt

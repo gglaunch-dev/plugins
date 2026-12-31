@@ -1,0 +1,10 @@
+{
+  "name": "gglaunch",
+  "version": "1.0.0",
+  "description": "Client for GG Launch: rooms, realtime messages, leaderboards and saves for games.",
+  "type": "module",
+  "main": "./v1.js",
+  "types": "./v1.d.ts",
+  "license": "MIT",
+  "private": true
+}
