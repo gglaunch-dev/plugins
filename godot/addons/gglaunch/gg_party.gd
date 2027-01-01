@@ -16,6 +16,10 @@ signal back(id: String)
 signal reconnecting()
 signal reconnected()
 signal open_changed(open: bool) ## Quick match rooms: the host opened or closed the room to new matches.
+signal rolled(roll: Dictionary) ## Dice the server rolled, yours too: {from, sides, results, tag?, seq}.
+signal cards(deck_name: String, hand: Array) ## Your whole hand in a deck. Only you get it.
+signal deck_changed(deck: Dictionary) ## What everyone knows: {deck, left, hands: {player_id: count}, table}.
+signal turn_changed(turn: Dictionary) ## {player, n, endsAt?, reason}. player is null when turns stopped.
 signal _join_done(result: Dictionary)
 
 enum _Phase { IDLE, JOINING, OPEN, WAITING, RESUMING }
@@ -32,12 +36,16 @@ var players: Array: get = _get_players ## [{id, name, host, away?}]
 var state: Variant: get = _get_state ## Latest shared state set by the host, or null.
 var code: String: get = _get_code ## Room code.
 var open: Variant: get = _get_open ## Quick match rooms: true or false, whether it takes new matches. null in private rooms.
+var turn_player: String: get = _get_turn_player ## Whose turn it is, or "" when turns are not running.
 
 var _me: Dictionary = {}
 var _players: Array = []
 var _state: Variant = null
 var _code := ""
 var _open: Variant = null
+var _turn_player := ""
+var _pings: Dictionary = {} # ping number -> answered
+var _ping_n := 0
 var _phase := _Phase.IDLE
 var _ws: WebSocketPeer
 var _old: WebSocketPeer # a socket that is still finishing its close handshake
@@ -56,6 +64,7 @@ func _get_players() -> Array: return _players
 func _get_state() -> Variant: return _state
 func _get_code() -> String: return _code
 func _get_open() -> Variant: return _open
+func _get_turn_player() -> String: return _turn_player
 
 func _init() -> void: process_mode = Node.PROCESS_MODE_ALWAYS # keep the connection alive while the game is paused
 
@@ -130,7 +139,7 @@ func load_data(slot: String) -> Dictionary:
 		return {"ok": true, "slot": slot, "data": null}
 	return result
 
-## Deletes this player's saves and leaderboard entries in this game. Cannot be undone. Result: {ok: true}.
+## Deletes this player's saves, leaderboard entries, achievements and player data in this game. Cannot be undone. Result: {ok: true}.
 func forget_me() -> Dictionary: return await _http("/api/v1/player", HTTPClient.METHOD_DELETE, "", true)
 
 ## Shared game data every player reads. Any player can write an unlocked key, so treat it as untrusted.
@@ -172,6 +181,61 @@ func ban(player_id: String) -> bool: return _host_only("ban players", "not_host"
 
 ## Host of a quick match room only: close it to new matches (the game started) or open it again.
 func set_open(open: bool) -> bool: return _host_only("open or close matching", "bad_message") and _frame({"t": "open", "open": open})
+
+## Fair-play helpers: the server rolls, shuffles, holds the hands and keeps the turn order. See the rolled, cards,
+## deck_changed and turn_changed signals; a refused request arrives as the error signal.
+func roll(sides := 6, count := 1, tag := "") -> bool:
+	var frame := {"t": "roll", "sides": sides, "count": count}
+	if not tag.is_empty(): frame["tag"] = tag
+	return _frame(frame)
+
+## Host only. opts: {"preset": "standard52" or "standard54"} or {"cards": [...]}, plus optional "draw": "host" or "anyone".
+func create_deck(deck_name: String, opts := {"preset": "standard52"}) -> bool:
+	var frame := opts.duplicate()
+	frame.merge({"t": "deck.create", "deck": deck_name}, true)
+	return _host_only("create a deck", "not_host") and _frame(frame)
+
+## Host only. to: a player id or "table".
+func deal(deck_name: String, to: String, count := 1) -> bool: return _host_only("deal cards", "not_host") and _frame({"t": "deck.deal", "deck": deck_name, "to": to, "count": count})
+## Take cards yourself. The deck needs "draw": "anyone" (the host always may).
+func draw_cards(deck_name: String, count := 1) -> bool: return _frame({"t": "deck.draw", "deck": deck_name, "count": count})
+## Move cards you hold to the table, or to another player.
+func play_cards(deck_name: String, played: Array, to := "table") -> bool: return _frame({"t": "deck.play", "deck": deck_name, "cards": played, "to": to})
+## Host only. collect: put every hand and the table back first.
+func shuffle_deck(deck_name: String, collect := false) -> bool: return _host_only("shuffle", "not_host") and _frame({"t": "deck.shuffle", "deck": deck_name, "collect": collect})
+## Asks for your hand and the deck again (cards and deck_changed).
+func get_hand(deck_name: String) -> bool: return _frame({"t": "deck.hand", "deck": deck_name})
+
+## Host only. order: player ids (empty: everyone, in join order). seconds: 5 to 600 per turn, 0 for no limit.
+func start_turns(order: Array = [], seconds := 0) -> bool:
+	var frame := {"t": "turns.start"}
+	if not order.is_empty(): frame["order"] = order
+	if seconds > 0: frame["seconds"] = seconds
+	return _host_only("start turns", "not_host") and _frame(frame)
+
+func end_turn() -> bool: return _frame({"t": "turns.end"}) ## The current player or the host.
+func stop_turns() -> bool: return _host_only("stop turns", "not_host") and _frame({"t": "turns.stop"})
+
+## Round trip to the server: {ok: true, ms} or {ok: false, error}. Await it.
+func ping() -> Dictionary:
+	if _phase != _Phase.OPEN:
+		return _fail("closed", "Connection is closed", "Await join_room() before ping().")
+	_ping_n += 1
+	var n := _ping_n
+	var socket := _ws
+	var started := Time.get_ticks_msec()
+	_pings[n] = false
+	socket.send_text(JSON.stringify({"t": "ping", "n": n}))
+	while Time.get_ticks_msec() - started < 5000:
+		if _pings[n]:
+			_pings.erase(n)
+			return {"ok": true, "ms": Time.get_ticks_msec() - started}
+		if socket != _ws or _phase != _Phase.OPEN:
+			_pings.erase(n)
+			return _fail("closed", "Connection is closed", "Ping again after the reconnected signal.")
+		await get_tree().process_frame
+	_pings.erase(n)
+	return _fail("timeout", "Ping timed out", "The connection may be dead; call leave() and join_room() again.")
 
 ## Call only when the player really quits. A dropped connection reconnects by itself.
 func leave() -> void:
@@ -279,6 +343,7 @@ func _on_frame(text: String) -> void:
 			_state = f.get("state")
 			_token = f.resumeToken
 			_open = f.get("open")
+			_turn_player = "" # a turn frame follows when turns are running
 			var first := _phase == _Phase.JOINING
 			_phase = _Phase.OPEN
 			if first:
@@ -312,6 +377,21 @@ func _on_frame(text: String) -> void:
 		"open":
 			_open = f.open
 			open_changed.emit(f.open)
+		"rolled":
+			f.erase("t")
+			rolled.emit(f)
+		"cards":
+			cards.emit(f.deck, f.cards)
+		"deck":
+			f.erase("t")
+			deck_changed.emit(f)
+		"turn":
+			f.erase("t")
+			_turn_player = "" if f.get("player") == null else str(f.player)
+			turn_changed.emit(f)
+		"pong":
+			if _pings.has(int(f.n)):
+				_pings[int(f.n)] = true
 		"kicked":
 			_kicked = true
 		"error":

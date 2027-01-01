@@ -3,7 +3,7 @@
 **Status: Preview: not yet run in Unity.** If something does not compile, fix it
 here and keep the frames in `Runtime/GGWire.cs` as they are: they are checked against the service.
 
-Multiplayer rooms (2 to 8 players), leaderboards and cloud saves. Unity 2021.3 or later, desktop, mobile and WebGL. No third-party
+Multiplayer rooms (2 to 8 players), quick match, dice, cards and turns, leaderboards, cloud saves and shared game data. Unity 2021.3 or later, desktop, mobile and WebGL. No third-party
 packages and no server of your own. Full reference for AI coding agents: https://api.gglaunch.dev/llms.txt
 
 ## Install
@@ -48,6 +48,14 @@ A fuller one (lobby by code, one moving square per player): Package Manager, GG 
 - `GGLaunch.CreateDevKey()`, `CreateRoom(maxPlayers, lasting)`, `JoinRoom(code, name)`.
 - `GGLaunch.SubmitScore(board, score, name, order)`, `GetLeaderboard(board, limit)`, `Save(slot, json)`, `Load(slot)` (null when empty).
 - Connection: `Send(json)`, `SendTo(playerId, json)`, `SetState(json)` (host only), `Leave()`, `Code`, `Me`, `Players`, `State`.
+- Quick match (no code): `GGLaunch.QuickMatch(name, mode, maxPlayers)` returns a connection; `Matched` says the room already
+  existed. The host may `SetOpen(false)` when the game starts (`IsOpen`, `OnOpen`).
+- Shared game data every player reads: `GGLaunch.GetData(key)` (a missing key has Version 0), `SetData(key, json, ifVersion)`,
+  `ListData(prefix, limit)`. Any player can write an unlocked key, so check it.
+- Host: `Kick(playerId)`, `Ban(playerId)` (they cannot rejoin the room). Anyone: `await Ping()` gives milliseconds.
+- Dice, cards and turns, decided by the server: `Roll(sides, count, tag)`; `CreateDeck`, `CreateCustomDeck`, `Deal`, `DrawCards`,
+  `PlayCards`, `ShuffleDeck`, `GetHand`; `StartTurns(order, seconds)`, `EndTurn`, `StopTurns`, `TurnPlayer`. Events: `OnRolled`,
+  `OnCards` (your hand only), `OnDeck`, `OnTurn`. A refused request arrives as `OnError` (for example `not_your_turn`).
 - Events: `OnMessage`, `OnJoin`, `OnLeave`, `OnHost`, `OnState`, `OnAway`, `OnBack`, `OnReconnecting`, `OnReconnected`, `OnError`,
   `OnClose`.
 
@@ -63,6 +71,8 @@ A dropped connection keeps the seat for 30 seconds. The package retries by itsel
 name) and keeps the newest 50 sends made meanwhile. If it cannot, `OnError` gives `resume_failed`, then `OnClose`: join again. Other
 players appear with `Away` set until they return; do not count on them. Call `Leave()` only when the player really quits.
 
+Player sign-in (Google, Discord) is not available in this kit yet; only the JavaScript SDK has it.
+
 ## Limits
 
 - 2 to 8 players per room (4 on an unclaimed dev project). Nicknames 1 to 16 characters.
@@ -73,5 +83,4 @@ players appear with `Away` set until they return; do not count on them. Call `Le
 - A WebGL build sends a browser Origin: it must be in your project's allowed origins (empty allows any).
 - The anonymous player id is kept in `PlayerPrefs`, so two copies on one computer share scores and saves.
 
-Not in this package yet (the protocol has them, see section 4 of https://api.gglaunch.dev/llms-full.txt): quick match, kick and ban,
-dice, cards and turns, shared game data, ping, fast mode, automatic error reports.
+Not in this package yet (see section 4 of https://api.gglaunch.dev/llms-full.txt): fast mode, automatic error reports.

@@ -17,7 +17,10 @@ try {
   conn.send({ text: "hello" }); // everyone else in the room receives it
 
   // Shared game data every player reads (a world, a daily challenge). Players can overwrite it: treat it as untrusted.
-  if (!(await party.getData("world"))) await party.setData("world", { day: 1 });
+  // listData, not getData: the browser logs a console error for reading a key that does not exist yet.
+  const { keys } = await party.listData({ prefix: "world" });
+  const known = keys.some((k) => k.key === "world");
+  const world = known ? await party.getData("world") : await party.setData("world", { day: 1 });
 } catch (err) {
   console.error(err.code, err.message, err.hint);
 }

@@ -1,9 +1,10 @@
 # GG Launch for Unreal Engine 5
 
-**Status: Beta: builds with Unreal Engine 5.9; not yet run in a shipped game.** If something does not work, fix it here and keep the
+**Status: Tested in Unreal Engine 5.9.** Rooms, messages, reconnect, scores and saves were run against the service from C++ in the
+editor; not yet run in a packaged or shipped game. If something does not work, fix it here and keep the
 frames in `Source/GGLaunch/Private/GGWire.h` as they are: they are checked against the service.
 
-Multiplayer rooms (2 to 8 players), leaderboards and cloud saves, for C++ and Blueprints. A runtime plugin with no third-party code
+Multiplayer rooms (2 to 8 players), quick match, dice, cards and turns, leaderboards, cloud saves and shared game data, for C++ and Blueprints. A runtime plugin with no third-party code
 and no server of your own. Full reference for AI coding agents:
 https://api.gglaunch.dev/llms.txt
 
@@ -77,6 +78,14 @@ All on `UGGLaunchSubsystem` (`GetGameInstance()->GetSubsystem<UGGLaunchSubsystem
 - `SubmitScore(Board, Score, Name, OnDone, Order)`, `GetLeaderboard(Board, OnDone, Limit)`, `Save(Slot, DataJson, OnDone)`,
   `Load(Slot, OnDone)` (DataJson is empty when the slot is empty).
 - `GetRoomCode`, `GetMe`, `GetPlayers`, `GetState`, `IsInRoom`, `IsReconnecting`.
+- Quick match (no code): `QuickMatch(Name, OnDone, Mode, MaxPlayers)`; OnDone says whether the room already existed. The host may
+  `SetOpen(false)` when the game starts; `IsOpen` and `OnOpen` follow it.
+- Shared game data every player reads: `GetData(DataKey, OnDone)` (a missing key succeeds with Version 0),
+  `SetData(DataKey, DataJson, OnDone, IfVersion)`, `ListData(OnDone, Prefix, Limit)`. Any player can write an unlocked key, so check it.
+- Host: `Kick(PlayerId)`, `Ban(PlayerId)` (they cannot rejoin the room). Anyone: `Ping(OnDone)` gives the round trip in milliseconds.
+- Dice, cards and turns, decided by the server: `Roll(Sides, Count, Tag)`; `CreateDeck`, `CreateCustomDeck`, `Deal`, `DrawCards`,
+  `PlayCards`, `ShuffleDeck`, `GetHand`; `StartTurns(Order, Seconds)`, `EndTurn`, `StopTurns`, `GetTurnPlayer`. Events: `OnRolled`,
+  `OnCards` (your hand only), `OnDeck`, `OnTurn`. A refused request arrives as `OnError` (for example `not_your_turn`).
 - Events: `OnMessage`, `OnJoin`, `OnLeave`, `OnHost`, `OnState`, `OnAway`, `OnBack`, `OnReconnecting`, `OnReconnected`, `OnError`,
   `OnClose`.
 
@@ -90,6 +99,8 @@ A dropped connection keeps the seat for 30 seconds. The plugin retries by itself
 name) and keeps the newest 50 sends made meanwhile. If it cannot, `OnError` gives `resume_failed`, then `OnClose`: join again. Other
 players appear with `bAway` set until they return; do not count on them. Call `Leave` only when the player really quits.
 
+Player sign-in (Google, Discord) is not available in this kit yet; only the JavaScript SDK has it.
+
 ## Limits
 
 - 2 to 8 players per room (4 on an unclaimed dev project). Nicknames 1 to 16 characters.
@@ -97,10 +108,8 @@ players appear with `bAway` set until they return; do not count on them. Call `L
   about 15 times a second.
 - Saves: 32 KB (8 KB on a dev project), 3 slots per player. Board and slot names: 1 to 32 characters from `a-z 0-9 _ -`.
 - Scores come from the game with the public key, so they can be faked. Do not use them for prizes.
-- Unreal's WebSocket library sends an `Origin` header (`http://` and the server's host name). If joining fails although the key is
-  right, leave the project's allowed origins empty (empty allows any).
 - The anonymous player id is kept in the project's `Saved/GGLaunch/pid.txt`, so two copies of one project on one computer share
   scores and saves.
 
-Left out of version 1 (the protocol has them, see section 4 of https://api.gglaunch.dev/llms-full.txt): quick match, the fair-play
-helpers (dice, cards and turns), shared game data, fast mode. Also not here yet: kick and ban, ping, automatic error reports.
+Left out (the protocol has it, see section 4 of https://api.gglaunch.dev/llms-full.txt): fast mode. Also not here yet: automatic
+error reports.

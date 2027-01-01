@@ -194,6 +194,24 @@ namespace GGLaunchSdk
             return Parse(Raw(name));
         }
 
+        internal List<string> Strings(string name)
+        {
+            var result = new List<string>();
+            string raw = Raw(name);
+            if (raw == null) return result;
+            foreach (string item in GGJson.ReadArray(raw)) result.Add(GGJson.Unquote(item));
+            return result;
+        }
+
+        internal List<int> Numbers(string name)
+        {
+            var result = new List<int>();
+            string raw = Raw(name);
+            if (raw == null) return result;
+            foreach (string item in GGJson.ReadArray(raw)) result.Add(int.Parse(item, CultureInfo.InvariantCulture));
+            return result;
+        }
+
         internal List<GGObject> Objects(string name)
         {
             var result = new List<GGObject>();

@@ -1,4 +1,5 @@
-// GG Launch for Unreal Engine 5: rooms, leaderboards and cloud saves. Docs: https://api.gglaunch.dev/llms-full.txt
+// GG Launch for Unreal Engine 5: rooms, quick match, shared game data, dice, cards and turns, kick, ban and ping,
+// leaderboards and cloud saves. Docs: https://api.gglaunch.dev/llms-full.txt
 // Call everything from the game thread; results and events arrive there too.
 #pragma once
 
@@ -27,6 +28,16 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FGGOnState, const FString&, StateJso
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FGGOnSignal);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FGGOnError, const FGGError&, Error);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FGGOnClose, int32, CloseCode, const FString&, Reason);
+
+DECLARE_DYNAMIC_DELEGATE_FourParams(FGGMatchDone, bool, bSuccess, bool, bMatched, const FGGPlayer&, Me, const FGGError&, Error);
+DECLARE_DYNAMIC_DELEGATE_ThreeParams(FGGDataDone, bool, bSuccess, const FGGData&, Data, const FGGError&, Error);
+DECLARE_DYNAMIC_DELEGATE_FourParams(FGGDataListDone, bool, bSuccess, const TArray<FGGData>&, Keys, const FString&, Next, const FGGError&, Error);
+DECLARE_DYNAMIC_DELEGATE_ThreeParams(FGGPingDone, bool, bSuccess, int32, Milliseconds, const FGGError&, Error);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FGGOnRolled, const FGGRoll&, Roll);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FGGOnCards, const FString&, Deck, const TArray<FString>&, Cards);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FGGOnDeck, const FGGDeck&, Deck);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FGGOnTurn, const FGGTurn&, Turn);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FGGOnOpen, bool, bOpen);
 
 /**
  * One per game instance, one room at a time. Set Key, bind the events, then CreateRoom and JoinRoom.
@@ -148,7 +159,132 @@ public:
 	UFUNCTION(BlueprintPure, Category = "GG Launch")
 	bool IsReconnecting() const;
 
+	// Quick match, shared game data, host tools, ping and the fair-play helpers (GGLaunchMore.cpp, GGLaunchPlay.cpp).
+
+	/** Dice the server rolled for someone, you too. */
+	UPROPERTY(BlueprintAssignable, Category = "GG Launch")
+	FGGOnRolled OnRolled;
+
+	/** Your whole hand in a deck. Only you get it. */
+	UPROPERTY(BlueprintAssignable, Category = "GG Launch")
+	FGGOnCards OnCards;
+
+	UPROPERTY(BlueprintAssignable, Category = "GG Launch")
+	FGGOnDeck OnDeck;
+
+	UPROPERTY(BlueprintAssignable, Category = "GG Launch")
+	FGGOnTurn OnTurn;
+
+	/** Quick match rooms: the host opened or closed the room to new matches. */
+	UPROPERTY(BlueprintAssignable, Category = "GG Launch")
+	FGGOnOpen OnOpen;
+
+	/** Joins an open room with the same mode and size, or makes one. bMatched: the room already existed. */
+	UFUNCTION(BlueprintCallable, Category = "GG Launch", meta = (AutoCreateRefTerm = "OnDone"))
+	void QuickMatch(const FString& Name, const FGGMatchDone& OnDone, const FString& Mode = TEXT("default"), int32 MaxPlayers = 8);
+
+	/** Host of a quick match room only: close it to new matches or open it again. */
+	UFUNCTION(BlueprintCallable, Category = "GG Launch")
+	bool SetOpen(bool bOpen);
+
+	/** True in a quick match room that takes new matches. */
+	UFUNCTION(BlueprintPure, Category = "GG Launch")
+	bool IsOpen() const { return bRoomOpen; }
+
+	/** A missing key succeeds with Version 0 and empty DataJson. */
+	UFUNCTION(BlueprintCallable, Category = "GG Launch", meta = (AutoCreateRefTerm = "OnDone"))
+	void GetData(const FString& DataKey, const FGGDataDone& OnDone);
+
+	/** IfVersion -1: the last write wins. 0: only create. N: only if the version is still N, else version_conflict. */
+	UFUNCTION(BlueprintCallable, Category = "GG Launch", meta = (AutoCreateRefTerm = "OnDone"))
+	void SetData(const FString& DataKey, const FString& DataJson, const FGGDataDone& OnDone, int64 IfVersion = -1);
+
+	/** Keys without their data. Next is empty on the last page. */
+	UFUNCTION(BlueprintCallable, Category = "GG Launch", meta = (AutoCreateRefTerm = "OnDone"))
+	void ListData(const FGGDataListDone& OnDone, const FString& Prefix = TEXT(""), int32 Limit = 50);
+
+	/** Host only: removes a player. */
+	UFUNCTION(BlueprintCallable, Category = "GG Launch")
+	bool Kick(const FString& TargetId);
+
+	/** Host only: removes a player and keeps them out of this room. */
+	UFUNCTION(BlueprintCallable, Category = "GG Launch")
+	bool Ban(const FString& TargetId);
+
+	/** Round trip to the server. */
+	UFUNCTION(BlueprintCallable, Category = "GG Launch", meta = (AutoCreateRefTerm = "OnDone"))
+	void Ping(const FGGPingDone& OnDone);
+
+	/** The server rolls and everyone gets OnRolled. Sides 2 to 1000, Count 1 to 20. */
+	UFUNCTION(BlueprintCallable, Category = "GG Launch")
+	bool Roll(int32 Sides = 6, int32 Count = 1, const FString& Tag = TEXT(""));
+
+	/** Host only. Preset "standard52" or "standard54". Draw "host" or "anyone". */
+	UFUNCTION(BlueprintCallable, Category = "GG Launch")
+	bool CreateDeck(const FString& Deck, const FString& Preset = TEXT("standard52"), const FString& Draw = TEXT("host"));
+
+	/** Host only: a deck of your own cards (each 1 to 24 characters). */
+	UFUNCTION(BlueprintCallable, Category = "GG Launch")
+	bool CreateCustomDeck(const FString& Deck, const TArray<FString>& Cards, const FString& Draw = TEXT("host"));
+
+	/** Host only. To is a player id or "table". */
+	UFUNCTION(BlueprintCallable, Category = "GG Launch")
+	bool Deal(const FString& Deck, const FString& To, int32 Count = 1);
+
+	UFUNCTION(BlueprintCallable, Category = "GG Launch")
+	bool DrawCards(const FString& Deck, int32 Count = 1);
+
+	/** Moves cards you hold to the table, or to another player. */
+	UFUNCTION(BlueprintCallable, Category = "GG Launch")
+	bool PlayCards(const FString& Deck, const TArray<FString>& Cards, const FString& To = TEXT("table"));
+
+	/** Host only. bCollect puts every hand and the table back first. */
+	UFUNCTION(BlueprintCallable, Category = "GG Launch")
+	bool ShuffleDeck(const FString& Deck, bool bCollect = false);
+
+	/** Asks for your hand and the deck again. */
+	UFUNCTION(BlueprintCallable, Category = "GG Launch")
+	bool GetHand(const FString& Deck);
+
+	/** Host only. Empty Order: everyone in join order. Seconds 5 to 600 per turn, 0 for no limit. */
+	UFUNCTION(BlueprintCallable, Category = "GG Launch", meta = (AutoCreateRefTerm = "Order"))
+	bool StartTurns(const TArray<FString>& Order, int32 Seconds = 0);
+
+	/** The current player or the host. */
+	UFUNCTION(BlueprintCallable, Category = "GG Launch")
+	bool EndTurn();
+
+	UFUNCTION(BlueprintCallable, Category = "GG Launch")
+	bool StopTurns();
+
+	/** Empty when turns are not running. */
+	UFUNCTION(BlueprintPure, Category = "GG Launch")
+	FString GetTurnPlayer() const { return TurnPlayer; }
+
 private:
+	/** The frames of the helpers above, and what a welcome says about them. */
+	void HandlePlayFrame(const FString& Type, const TSharedPtr<FJsonObject>& Frame);
+	bool HostOnly(const TCHAR* What, const TCHAR* Code);
+	void FailPings();
+	void TryMatch();
+
+	UFUNCTION()
+	void OnMatchJoined(bool bSuccess, const FGGPlayer& Joined, const FGGError& Error);
+
+	FString TurnPlayer;
+	bool bRoomOpen = false;
+	/** Pings waiting for their pong: number to callback and send time. */
+	TMap<int32, TPair<FGGPingDone, double>> Pings;
+	int32 PingNumber = 0;
+	FGGMatchDone MatchDone;
+	FString MatchName;
+	FString MatchMode;
+	int32 MatchSize = 0;
+	int32 MatchTries = 0;
+	bool bMatched = false;
+	/** True once the match answered and the join of that room began. */
+	bool bMatchJoining = false;
+
 	enum class EPhase : uint8
 	{
 		Idle,

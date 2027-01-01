@@ -10,7 +10,7 @@ using UnityEngine.Networking;
 
 namespace GGLaunchSdk
 {
-    public static class GGLaunch
+    public static partial class GGLaunch
     {
         public const string DefaultBaseUrl = "https://api.gglaunch.dev";
         private const string PidPref = "gg_launch_pid";

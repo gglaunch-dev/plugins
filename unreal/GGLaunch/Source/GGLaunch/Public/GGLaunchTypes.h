@@ -154,3 +154,93 @@ struct GGLAUNCH_API FGGLeaderboard
 	UPROPERTY(BlueprintReadOnly, Category = "GG Launch")
 	FGGEntry Me;
 };
+
+/** One shared game data entry. Anything written with the public key comes from players: check it. */
+USTRUCT(BlueprintType)
+struct GGLAUNCH_API FGGData
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "GG Launch")
+	FString Key;
+
+	/** The JSON text. Empty when the key does not exist, and in ListData. */
+	UPROPERTY(BlueprintReadOnly, Category = "GG Launch")
+	FString DataJson;
+
+	/** 0 when the key does not exist. */
+	UPROPERTY(BlueprintReadOnly, Category = "GG Launch")
+	int64 Version = 0;
+
+	/** Written with the secret key: players cannot change it. */
+	UPROPERTY(BlueprintReadOnly, Category = "GG Launch")
+	bool bLocked = false;
+
+	/** Set by ListData and SetData. */
+	UPROPERTY(BlueprintReadOnly, Category = "GG Launch")
+	int64 Bytes = 0;
+};
+
+/** Dice the server rolled. */
+USTRUCT(BlueprintType)
+struct GGLAUNCH_API FGGRoll
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "GG Launch")
+	FString From;
+
+	UPROPERTY(BlueprintReadOnly, Category = "GG Launch")
+	int32 Sides = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "GG Launch")
+	TArray<int32> Results;
+
+	UPROPERTY(BlueprintReadOnly, Category = "GG Launch")
+	FString Tag;
+
+	UPROPERTY(BlueprintReadOnly, Category = "GG Launch")
+	int64 Seq = 0;
+};
+
+/** What everyone knows about a deck. */
+USTRUCT(BlueprintType)
+struct GGLAUNCH_API FGGDeck
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "GG Launch")
+	FString Deck;
+
+	/** Cards not dealt yet. */
+	UPROPERTY(BlueprintReadOnly, Category = "GG Launch")
+	int32 Left = 0;
+
+	/** Player id to the number of cards they hold. */
+	UPROPERTY(BlueprintReadOnly, Category = "GG Launch")
+	TMap<FString, int32> Hands;
+
+	UPROPERTY(BlueprintReadOnly, Category = "GG Launch")
+	TArray<FString> Table;
+};
+
+USTRUCT(BlueprintType)
+struct GGLAUNCH_API FGGTurn
+{
+	GENERATED_BODY()
+
+	/** Whose turn it is; empty when turns stopped. */
+	UPROPERTY(BlueprintReadOnly, Category = "GG Launch")
+	FString Player;
+
+	UPROPERTY(BlueprintReadOnly, Category = "GG Launch")
+	int32 N = 0;
+
+	/** Milliseconds since 1970; 0 without a time limit. */
+	UPROPERTY(BlueprintReadOnly, Category = "GG Launch")
+	int64 EndsAt = 0;
+
+	/** "start", "end", "timeout" or "left". */
+	UPROPERTY(BlueprintReadOnly, Category = "GG Launch")
+	FString Reason;
+};

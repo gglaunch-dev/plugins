@@ -6,6 +6,7 @@ These kits, engine examples and starters are public at https://github.com/gglaun
 - `turns`: a board game for 2 players.
 - `quiz`: 2 to 8 players answer questions.
 - `realtime`: 2 to 8 players move on one canvas.
+- `cards`: a card game for 2 to 4 players with hidden hands.
 
 ## Install
 

@@ -243,6 +243,7 @@ void UGGLaunchSubsystem::HandleFrame(const FString& Text)
 {
 	const TSharedPtr<FJsonObject> Frame = GGJson::Parse(Text);
 	const FString Type = GGJson::Str(Frame, TEXT("t"));
+	HandlePlayFrame(Type, Frame); // before the callbacks below, so they see its values
 	if (Type == TEXT("welcome"))
 	{
 		Me = ReadPlayer(GGJson::Object(Frame, TEXT("you")));
@@ -351,7 +352,7 @@ void UGGLaunchSubsystem::HandleClosed(int32 CloseCode, const FString& Reason)
 	if (Phase == EPhase::Joining)
 	{
 		FailJoin(MakeError(TEXT("connection_failed"), FString::Printf(TEXT("Could not join the room (close code %d)"), CloseCode),
-			TEXT("The room may be full, closed or have an invalid nickname. Check the code and the name, then retry.")));
+			TEXT("Check the nickname (1 to 16 characters) and that the project's allowed origins list is empty (a list refuses this plugin), then retry; the room may also have just filled or closed.")));
 	}
 	else if (Phase == EPhase::Resuming)
 	{
@@ -407,5 +408,8 @@ void UGGLaunchSubsystem::Finish(int32 CloseCode, const FString& Reason)
 	Phase = EPhase::Idle;
 	Queue.Reset();
 	ResumeToken.Reset();
+	TurnPlayer.Reset();
+	bRoomOpen = false;
+	FailPings();
 	OnClose.Broadcast(CloseCode, Why);
 }

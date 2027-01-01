@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace GGLaunchSdk
 {
-    public sealed class GGConnection
+    public sealed partial class GGConnection
     {
         private const double JoinTimeout = 10;
         private const double AttemptTimeout = 5;
@@ -110,6 +110,7 @@ namespace GGLaunchSdk
         internal void Tick()
         {
             if (closed) return;
+            TickPings();
             if (socket == null)
             {
                 if (reconnecting && Now() >= nextTryAt)
@@ -151,6 +152,7 @@ namespace GGLaunchSdk
         {
             GGObject frame = GGObject.Parse(text);
             if (frame == null) return;
+            HandlePlayFrame(frame); // before the callbacks below, so they see its values
             switch (frame.Str("t"))
             {
                 case "welcome":
@@ -279,6 +281,7 @@ namespace GGLaunchSdk
             else
             {
                 reconnecting = true;
+                FailPings();
                 droppedAt = Now();
                 attempt = 0;
                 Safe(() => OnReconnecting?.Invoke());
@@ -336,6 +339,8 @@ namespace GGLaunchSdk
             closed = true;
             reconnecting = false;
             queue.Clear();
+            TurnPlayer = null;
+            FailPings();
             GGRunner.Remove(this);
             Safe(() => OnClose?.Invoke(code, reason));
         }

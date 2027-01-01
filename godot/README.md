@@ -2,6 +2,7 @@
 
 Status: Tested in Godot 4.4.1.
 One GDScript client for rooms (over the relay), leaderboards, saves and shared game data.
+Player sign-in (Google, Discord) is not available in this kit yet; only the JavaScript SDK has it.
 
 ## Install
 
@@ -42,6 +43,19 @@ func _ready() -> void:
 Caution: wait one frame after adding the GGParty node to the tree (`await get_tree().process_frame`) before the first call.
 
 `addons/gglaunch/example.gd` is a longer demo: attach it to a `Node2D` and set `KEY`.
+
+## Also in the client
+
+- Quick match: `await party.quick_match(mode, max_players, name)`.
+- Shared game data: `await party.get_data(key)`, `set_data(key, data, if_version)`, `list_data(prefix)`.
+- Dice, cards and turns: `roll`, `create_deck`, `deal`, `draw_cards`, `play_cards`, `shuffle_deck`, `get_hand`,
+  `start_turns`, `end_turn`, `stop_turns`; signals `rolled`, `cards`, `deck_changed`, `turn_changed`.
+- Host: `kick(player_id)`, `ban(player_id)`. Anyone: `await party.ping()`.
+
+## What was run
+
+Godot 4.4.1, headless, against a running GG Launch service: rooms, join, messages, state, reconnect, kick, ban, quick
+match, shared data, scores, saves, ping, dice, decks and turns (several players in one process).
 
 ## Limits
 

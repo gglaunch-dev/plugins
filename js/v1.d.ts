@@ -11,6 +11,7 @@ export type Player = {
     name: string;
     host: boolean;
     away?: boolean;
+    bot?: boolean;
     ref?: string;
 };
 export type CreatedRoom = {
@@ -62,6 +63,14 @@ export type Turn = {
     endsAt?: number;
     reason: "start" | "end" | "timeout" | "left";
 };
+/** A room chat message. `at` is in ms; `from` is the player id. */
+export type ChatMessage = {
+    id: string;
+    from: string;
+    name: string;
+    text: string;
+    at: number;
+};
 export type DeckOptions = {
     cards?: string[];
     preset?: "standard52" | "standard54";
@@ -86,10 +95,14 @@ export type Events = {
     link: (playerId: string, kind: "p2p" | "relay") => void;
     /** Dice the server rolled for someone (yours too). */
     rolled: (roll: Roll) => void;
-    /** Your whole hand in a deck. Only you receive it. */
-    cards: (deck: string, cards: string[]) => void;
+    /** Your whole hand in a deck. Only you receive it. With `forBot`, it is that bot's hand (host only), not yours. */
+    cards: (deck: string, cards: string[], forBot?: string) => void;
     deck: (state: DeckState) => void;
     turn: (turn: Turn) => void;
+    chat: (message: ChatMessage) => void;
+    /** The room's kept messages, after joining or reconnecting. */
+    "chat.history": (messages: ChatMessage[]) => void;
+    "chat.removed": (id: string) => void;
 };
 export type SendOptions = {
     reliable?: boolean;
@@ -137,15 +150,30 @@ export type Connection = {
             to: string;
             count?: number;
         }): void;
-        draw(name: string, count?: number): void;
+        /** `bot` (draw, play, hand): the host acts for that bot. */
+        draw(name: string, count?: number, opts?: {
+            bot?: string;
+        }): void;
         play(name: string, cards: string[], opts?: {
             to?: string;
+            bot?: string;
         }): void;
         shuffle(name: string, opts?: {
             collect?: boolean;
         }): void;
         /** Asks for your hand and the deck again: "cards" and "deck" events. */
-        hand(name: string): void;
+        hand(name: string, opts?: {
+            bot?: string;
+        }): void;
+    };
+    /** Computer-controlled players (Pro and up). Host only: your game decides what they do. */
+    readonly bots: {
+        /** A "join" event with `bot: true` gives its id. */
+        add(name: string): void;
+        remove(botId: string): void;
+        /** A message from the bot to everyone, you too. */
+        send(botId: string, data: unknown): void;
+        sendTo(botId: string, playerId: string, data: unknown): void;
     };
     /** Turns kept by the server. Check `current` before acting on a move. */
     readonly turns: {
@@ -158,16 +186,55 @@ export type Connection = {
         end(): void;
         stop(): void;
     };
+    /** Text chat (Pro plan and up). All but send are host only. */
+    readonly chat: {
+        /** The last 50 messages, oldest first. */
+        readonly history: ChatMessage[];
+        send(text: string): void;
+        mute(playerId: string, seconds: number): void;
+        remove(messageId: string): void;
+        /** Seconds between one player's messages; 0 is off. */
+        slow(seconds: number): void;
+    };
     leave(): void;
     on<E extends keyof Events>(event: E, handler: Events[E]): () => void;
 };
 export type ScoreOrder = "desc" | "asc";
+/** A leaderboard period, in UTC; weeks start on Monday. Pro plan and up. */
+export type Season = "daily" | "weekly" | "monthly";
+/** `previous`: 0 is the current season, 1 the one before (up to 12; studio 52). */
+export type BoardOptions = {
+    limit?: number;
+    season?: Season;
+    previous?: number;
+};
+export type UnlockResult = {
+    id: string;
+    unlocked: boolean;
+    at: string;
+};
+export type Achievement = {
+    id: string;
+    name: string;
+    description?: string;
+    points: number;
+    secret: boolean;
+    unlocked: boolean;
+    at: string | null;
+};
+/** `hidden`: secret achievements this player has not unlocked. */
+export type Achievements = {
+    achievements: Achievement[];
+    hidden: number;
+};
 export type ScoreResult = {
     board: string;
     order: ScoreOrder;
     rank: number | null;
     best: number | null;
     improved: boolean;
+    season?: Season;
+    periodStart?: string;
 };
 export type LeaderboardEntry = {
     id: string;
@@ -186,6 +253,9 @@ export type Leaderboard = {
         name: string;
         score: number;
     } | null;
+    season?: Season;
+    previous?: number;
+    periodStart?: string;
 };
 export type SaveResult = {
     slot: string;
@@ -220,7 +290,74 @@ export type ListOptions = {
     limit?: number;
     after?: string;
 };
+/** One entry of this player's own table (paid plans). */
+export type PlayerEntry = {
+    key: string;
+    data: unknown;
+    version: number;
+    updatedAt: string;
+};
+export type PlayerWrite = {
+    key: string;
+    version: number;
+    bytes: number;
+    updatedAt: string;
+};
+export type PlayerList = {
+    keys: {
+        key: string;
+        version: number;
+        bytes: number;
+        updatedAt: string;
+        data?: unknown;
+    }[];
+    cursor: string | null;
+};
+export type PlayerData = {
+    /** Resolves with null when there is no such entry. */
+    get(key: string): Promise<PlayerEntry | null>;
+    /** Overwrites, unless ifVersion is sent (0: only create); then a changed entry rejects with version_conflict. */
+    set(key: string, data: unknown, opts?: {
+        ifVersion?: number;
+    }): Promise<PlayerWrite>;
+    delete(key: string): Promise<boolean>;
+    /** values: true includes each entry's data; a page then holds at most 256 KB of it. */
+    list(opts?: {
+        prefix?: string;
+        limit?: number;
+        cursor?: string;
+        values?: boolean;
+    }): Promise<PlayerList>;
+    /** Adds to a number (a missing entry counts as 0). Parallel calls all count. */
+    increment(key: string, by?: number): Promise<{
+        key: string;
+        value: number;
+        version: number;
+        updatedAt: string;
+    }>;
+};
+export type SignInProvider = "google" | "discord";
+/** Who the player is. `id` is made for this game only: no email, no name. */
+export type PartyPlayer = {
+    id: string;
+    signedIn: boolean;
+    provider?: SignInProvider;
+};
+export type SignInResult = {
+    playerId: string;
+    provider: SignInProvider;
+    /** This device's anonymous saves and player data were copied to the player. */
+    merged: boolean;
+    /** The device had anonymous progress. With merged false, the player already had their own. */
+    hadLocalProgress: boolean;
+    /** Only after a redirect: the path the player left from. */
+    resume?: string;
+};
 export type Client = {
+    /** A private key-value table for this player. */
+    readonly me: PlayerData;
+    /** Another player's entry, by their ref; only keys under the game's public prefixes. null when there is none. */
+    getPlayerData(ref: string, key: string): Promise<PlayerEntry | null>;
     /** `lasting`: the room keeps its code and state after everyone leaves. */
     createRoom(opts?: {
         maxPlayers?: number;
@@ -232,14 +369,16 @@ export type Client = {
     submitScore(board: string, score: number, opts: {
         name: string;
         order?: ScoreOrder;
+        season?: Season;
     }): Promise<ScoreResult>;
-    getLeaderboard(board: string, opts?: {
-        limit?: number;
-    }): Promise<Leaderboard>;
+    getLeaderboard(board: string, opts?: BoardOptions): Promise<Leaderboard>;
+    /** Records that this player unlocked an achievement; `unlocked` is false when they already had. Pro plan and up. */
+    unlock(id: string): Promise<UnlockResult>;
+    getAchievements(): Promise<Achievements>;
     save(slot: string, data: unknown): Promise<SaveResult>;
     /** Resolves with the saved data, or null when the slot is empty. */
     load(slot: string): Promise<unknown>;
-    /** Deletes this player's saves and leaderboard entries in this game. Cannot be undone. */
+    /** Deletes this player's saves, leaderboard entries, achievements and player data in this game. Cannot be undone. */
     forgetMe(): Promise<void>;
     /** Shared game data every player reads. Resolves with null when the key does not exist. */
     getData(key: string): Promise<DataRecord | null>;
@@ -250,6 +389,19 @@ export type Client = {
     listData(opts?: ListOptions): Promise<DataList>;
     /** Send a caught error to the game's maker. Never throws; at most 5 reports per page load. */
     reportError(err: unknown, note?: string): void;
+    /**
+     * Sign the player in with Google or Discord (Pro plan; browser only). Call it from a click for a popup, else the page is
+     * left and comes back: then read signInResult(). With no provider, the player picks one on the sign-in page.
+     */
+    signIn(opts?: {
+        provider?: SignInProvider;
+    }): Promise<SignInResult>;
+    /** Whether this game can offer sign-in right now: hide the button when false. Never rejects. */
+    signInAvailable(): Promise<boolean>;
+    /** The sign-in that finished when this page loaded, else null. */
+    signInResult(): Promise<SignInResult | null>;
+    signOut(): Promise<void>;
+    readonly player: PartyPlayer;
 };
 /** Minimal WebSocket surface the SDK needs. */
 export type WebSocketLike = {
@@ -339,10 +491,11 @@ export declare const quickMatch: (opts: MatchOptions & Shared) => Promise<Connec
 export declare const submitScore: (board: string, score: number, opts: Shared & {
     name: string;
     order?: ScoreOrder;
+    season?: Season;
 }) => Promise<ScoreResult>;
-export declare const getLeaderboard: (board: string, opts: Shared & {
-    limit?: number;
-}) => Promise<Leaderboard>;
+export declare const getLeaderboard: (board: string, opts: Shared & BoardOptions) => Promise<Leaderboard>;
+export declare const unlock: (id: string, opts: Shared) => Promise<UnlockResult>;
+export declare const getAchievements: (opts: Shared) => Promise<Achievements>;
 export declare const save: (slot: string, data: unknown, opts: Shared) => Promise<SaveResult>;
 export declare const load: (slot: string, opts: Shared) => Promise<unknown>;
 export declare const getData: (key: string, opts: Shared) => Promise<DataRecord | null>;
